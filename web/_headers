@@ -1,4 +1,10 @@
 
-/Build/web.wasm.fixed.unityweb
+/
+  Cache-Control: no-store
+
+/index.html
+  Cache-Control: no-store
+
+/Build/*.unityweb
   Content-Type: application/octet-stream
   Cache-Control: public, max-age=0, must-revalidate
