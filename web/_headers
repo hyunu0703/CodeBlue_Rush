@@ -1,5 +1,4 @@
 
-/Build/web.wasm.gz
-  Content-Type: application/wasm
-  Content-Encoding: gzip
+/Build/web.wasm.fixed.unityweb
+  Content-Type: application/octet-stream
   Cache-Control: public, max-age=0, must-revalidate

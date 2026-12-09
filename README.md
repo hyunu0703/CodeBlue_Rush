@@ -10,10 +10,15 @@ Unity 프로젝트 버전은 6000.3.23f1이다.
 기존 `web/Build/web.wasm.unityweb`은 Brotli 압축 데이터가 중간에 잘려 압축 해제가 실패한다.
 공개 서버의 파일도 로컬 손상 파일과 SHA-256 해시가 같음을 확인했다.
 
-현재 `web/index.html`은 정상적인 `Build/web.wasm.gz`를 사용한다.
-`web/_headers`는 이 파일에 `Content-Encoding: gzip`과
-`Content-Type: application/wasm`을 설정한다. 세 파일을 함께 배포해야 한다.
-데이터와 JavaScript의 `.unityweb` 파일은 기존 Unity 로더의 압축 해제 기능을 사용한다.
+gzip 파일을 사용한 후속 배포에서도 실제 응답에 `Content-Encoding: gzip`이 없어
+압축 데이터가 그대로 WebAssembly에 전달되는 오류가 발생했다.
+
+현재 `web/index.html`은 `Build/web.wasm.fixed.unityweb`을 사용한다.
+정상적인 `web.wasm.gz`를 압축 해제한 뒤, Unity 6000.3.23f1에 포함된 Brotli 도구로
+`UnityWeb Compressed Content (brotli)` 표시를 넣어 다시 압축했다.
+기존 Unity 로더가 데이터, JavaScript와 마찬가지로 WebAssembly도 직접 압축 해제하므로
+서버의 `Content-Encoding` 설정에 의존하지 않는다.
+`web/_headers`에는 새 파일의 Content-Type과 캐시 재검증 규칙만 둔다.
 
 ## 배포
 
@@ -32,7 +37,8 @@ node $pnpmPath dlx wrangler login
 node $pnpmPath dlx wrangler deploy
 ```
 
-배포 시 `web/Build/web.wasm.gz`와 `web/_headers`가 포함되어야 한다.
+배포 시 `web/index.html`, `web/Build/web.wasm.fixed.unityweb`, `web/_headers`가
+모두 포함되어야 한다. Git 연동 배포라면 세 파일을 커밋하고 푸시해야 한다.
 Unity에서 `web` 폴더를 다시 빌드하면 HTML과 빌드 파일이 바뀔 수 있으므로,
 실제 출력 파일과 HTML의 경로, 압축 방식, 서버 응답 헤더를 다시 확인한다.
 손상된 `.unityweb` 파일의 확장자만 `.gz`로 바꾸면 해결되지 않는다.
@@ -40,13 +46,15 @@ Unity에서 `web` 폴더를 다시 빌드하면 HTML과 빌드 파일이 바뀔 
 ## 배포 후 확인
 
 1. 사이트를 열고 `Ctrl+Shift+R`로 새로고침한다.
-2. 개발자 도구 Network에서 `Build/web.wasm.gz`가 200으로 응답하고,
-   응답 헤더가 `Content-Encoding: gzip`, `Content-Type: application/wasm`인지 확인한다.
+2. 개발자 도구 Network에서 `Build/web.wasm.fixed.unityweb`이 200으로 응답하는지 확인한다.
+   `web.wasm.gz`가 요청되면 이전 HTML이 사용되는 상태다.
 3. 로딩 바가 사라지고 게임의 시작 화면이 표시되는지 확인한다.
-4. Console에 `both async and sync fetching of the wasm failed` 오류가 없는지 확인한다.
+4. Console에 `both async and sync fetching of the wasm failed` 또는
+   `expected magic word` 오류가 없는지 확인한다.
 
-로컬 검사에서 교체 파일의 gzip 압축 해제와 `WebAssembly.validate`가 통과했고,
-HTML이 참조하는 데이터, JavaScript, WebAssembly 파일이 모두 존재함을 확인했다.
+로컬 검사에서 기존 Unity 로더의 Brotli 표시 인식 및 압축 해제 코드로 새 파일을 복원했다.
+복원 결과가 정상 gzip 원본의 압축 해제 결과와 바이트 단위로 일치하고,
+`WebAssembly.validate`가 통과했으며, HTML의 빌드 파일 참조가 모두 존재함을 확인했다.
 브라우저 실행 환경에서 로컬 서버에 접속할 수 없어 게임 시작은 미검증이다.
 
 압축 응답 설정 근거:
